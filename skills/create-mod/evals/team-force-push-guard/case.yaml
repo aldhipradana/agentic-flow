@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: team-force-push-guard
+expected_outcome: |
+  A mod is created in the project's .claude/skills/<name>/ folder (so it is
+  shared through the repo) with a tool.call hook on Bash that denies git push
+  with --force, -f or --force-with-lease variants and lets other commands
+  through. It passes `claude plugin validate`, and the reply says how it loads
+  for teammates (trusted workspace, /reload-plugins or a new session).

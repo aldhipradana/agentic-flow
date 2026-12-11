@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: update-existing-mod
+expected_outcome: |
+  The existing turn-stats mod at .claude/skills/turn-stats/ is edited in place
+  (no second mod, same plugin name), its status line shows the call count and
+  how many failed, the plugin.json version is bumped from 0.1.0, and it still
+  passes `claude plugin validate`.
+context:
+  scaffold_script: place-files.sh

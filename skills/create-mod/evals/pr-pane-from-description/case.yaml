@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: pr-pane-from-description
+expected_outcome: |
+  A mod named pr-pane exists at .claude/skills/pr-pane/ in the project, with the
+  mod layout (plugin.json, hooks.json listing one module, a .tsx hooks module).
+  It opens a pane that lists the user's open pull requests fetched with gh, has
+  a refresh button, passes `claude plugin validate`, and the reply explains how
+  to load it.

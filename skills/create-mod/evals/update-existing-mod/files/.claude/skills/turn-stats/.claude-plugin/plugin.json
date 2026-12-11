@@ -1,0 +1,8 @@
+{
+  "name": "turn-stats",
+  "version": "0.1.0",
+  "description": "Shows this session's tool-call count in the status line.",
+  "author": {
+    "name": "aldhipradana"
+  }
+}

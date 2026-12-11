@@ -7,6 +7,7 @@ Reusable skills for Codex and Claude Code, plus a Codex subagent setup.
 | [check-issue](skills/check-issue/SKILL.md) | Analyze GitHub or Gitea issues using their text, comments, available images, and repository code. Analysis is the default; implementation requires a request to fix the issue. |
 | [create-issue](skills/create-issue/SKILL.md) | Turn requests and findings into grounded GitHub or Gitea issue drafts, then create, comment on, or update issues after the required user approval. |
 | [daily-standup](skills/daily-standup/SKILL.md) | Produce a copyable Yesterday/Today standup from verified personal work across local Git repositories, GitHub, and Gitea. |
+| [create-mod](skills/create-mod/SKILL.md) | Claude Code only. Create or update a Claude Code mod in the current project's `.claude/skills/<name>/` from a tested starter (pane, band, status line, tool guard, slash command or blank), build what the user described, and validate it. |
 
 ## Install
 
@@ -30,7 +31,7 @@ Clone the repository, then copy the complete skill directories into your persona
 git clone https://github.com/aldhipradana/agentic-flow.git
 cd agentic-flow
 mkdir -p "$HOME/.claude/skills"
-for skill in check-issue create-issue daily-standup; do
+for skill in check-issue create-issue daily-standup create-mod; do
   if [ -e "$HOME/.claude/skills/$skill" ]; then
     echo "Already installed: $skill; review local changes before replacing it."
   else
@@ -44,6 +45,8 @@ For manual Codex installation, use `${CODEX_HOME:-$HOME/.codex}/skills` as the d
 `create-issue` requires `check-issue` beside it: install both complete skill directories under the same skills directory. Keep `create-issue/post_issues.py` beside its `SKILL.md`.
 If you previously installed `check-issue`, update its helper from this repository before using `create-issue`; the earlier version did not provide `forge()`. Review local customizations before replacing an existing skill.
 
+`create-mod` is for Claude Code only, because mods are Claude Code plugins; Codex has nothing to load them. Keep `create-mod/scaffold_mod.py` and `create-mod/templates/` beside its `SKILL.md`. Mods it creates go in the project's `.claude/skills/<name>/`, where Claude Code loads them once the workspace is trusted (run `/reload-plugins` or start a new session).
+
 Claude Code's [skill documentation](https://code.claude.com/docs/en/skills) explains personal and project installation locations.
 
 ## Requirements
@@ -51,6 +54,7 @@ Claude Code's [skill documentation](https://code.claude.com/docs/en/skills) expl
 - A local repository checkout and an assistant with shell access. Image inspection needs an available image tool or user-provided attachments.
 - Git and Python 3 for `check-issue`. The helper uses only Python's standard library.
 - Python 3.9+ for `create-issue`, with the sibling `check-issue` helper that provides `forge()`. Its posting helper also uses only the standard library.
+- Python 3.8+ for `create-mod`; its scaffold helper uses only the standard library. It relies on Claude Code's built-in `plugin-authoring` skill to build the mod, and on the `claude` CLI to validate it (without the CLI the helper still writes the starter and reports validation as skipped). Type-checking a mod needs TypeScript 5.4 or newer.
 - An installed and authenticated `gh` CLI for GitHub, or `tea` with a matching saved login for Gitea. The installed `tea` must support `login list` and `api`; check its `--help`. Local Git evidence remains usable for standups when a forge CLI is unavailable.
 
 The helper downloads same-host Gitea attachments through `tea`. GitHub and external-host images are explicitly marked `NOT FETCHED`; the assistant must inspect them using another authorized tool or disclose that they remain unread. Custom GitHub Enterprise hosts need an available authenticated read-only alternative.
@@ -121,6 +125,16 @@ Issue analysis and standup generation leave repository files and forge records u
 
 `create-issue` shows drafts before posting new issues unless you explicitly request “create now” or “post directly”. Comments and updates to existing issues require explicit approval. A dry run checks drafts and references without posting; keep its `.posted.json` progress file when retrying a partially completed batch.
 
+In Claude Code, `/create-mod` creates or updates a mod in the current project:
+
+```text
+/create-mod a pane listing my open pull requests from gh, with a refresh button
+/create-mod block git push --force for everyone working in this repo
+/create-mod update turn-stats so the status line also counts failed tool calls
+```
+
+Mods run for everyone who opens and trusts the project, so review them like any other committed code. `create-mod` writes only inside the mod's folder; committing and publishing stay with you.
+
 ## Development
 
 Run the helpers' regression tests from the repository root:
@@ -128,7 +142,9 @@ Run the helpers' regression tests from the repository root:
 ```sh
 python3 -m unittest discover -s tests -v
 python3 -m unittest discover -s skills/create-issue -p 'test_*.py' -v
+python3 -m unittest discover -s skills/create-mod -p 'test_*.py' -v
 ```
 
 Tests cover remote/reference parsing, GitHub comment pagination, API errors, attachment host boundaries, and the saved evidence/digest.
 The posting tests use an in-memory forge and cover retry identity, duplicate prevention, body corrections, cross-repository links, and dry-run rejection of changed targets.
+`create-mod`'s tests cover every starter shape's layout, placeholder filling, safe description quoting, name checks, refusal to overwrite, and exit codes and cleanup after a failed write. Its `evals/` folder holds test prompts for `claude plugin eval`.
