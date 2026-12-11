@@ -1,6 +1,6 @@
 # Agentic Flow
 
-Reusable skills for Codex and Claude Code, plus a Codex subagent setup.
+Reusable skills for Codex and Claude Code, plus matching subagent setups for both.
 
 | Skill | Purpose |
 | --- | --- |
@@ -109,6 +109,55 @@ Use a reviewer to check this branch for regressions and missing tests.
 
 Use only the roles needed for the task. The delegation policy keeps simple work with the primary agent.
 
+## Claude Code subagent setup
+
+The [claude](claude) directory mirrors the Codex setup with Claude Code's own subagent format: four role files, a [settings fragment](claude/settings.json), and the same [delegation policy](claude/CLAUDE.md) adapted for Claude Code. Models are tiered by role so that frequent, mechanical work runs on cheaper models and the strongest model is reserved for the work that needs it:
+
+| Role | Work | Model | Effort | Tool limits |
+| --- | --- | --- | --- | --- |
+| [explorer](claude/agents/explorer.md) | Focused repository investigation | `haiku` | Model default | No `Write`, `Edit`, `NotebookEdit` |
+| [worker](claude/agents/worker.md) | Bounded implementation and validation | `opus` | `medium` | Inherits the parent's tools |
+| [reviewer](claude/agents/reviewer.md) | Independent technical review (on request only) | `opus` | `high` | No `Write`, `Edit`, `NotebookEdit` |
+| [reasoner](claude/agents/reasoner.md) | Difficult behavior and architecture decisions (on request only) | `opus` | `high` | No `Write`, `Edit`, `NotebookEdit` |
+
+Explorers run most often and mostly search and read, so they get the cheapest model. Workers get supplied findings and an agreed plan, so Opus at medium effort keeps code quality high without spending deep reasoning on settled decisions. The reviewer and reasoner run only on request, so they get Opus at high effort. Raise a role's `effort` only when its results fall short.
+
+There is no `default` role: Claude Code's built-in `general-purpose` agent fills that slot. The settings fragment turns off nested delegation (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1`, matching Codex `max_depth = 1`) and caps concurrent subagents at five (`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS=5`).
+
+Differences from Codex to keep in mind:
+
+- Claude Code has no per-agent read-only sandbox. The read-only roles lose the file-editing tools but keep `Bash` so they can run `git log`, `grep` and similar commands; their prompts forbid writing through it, but nothing enforces that. Add `Bash` to `disallowedTools` in a role file if you need a hard guarantee.
+- Each role sets its own `model` and `effort`, so set the values you want in the role files. The `effort` levels available depend on the model; `explorer` leaves effort unset so Haiku uses its default.
+- Subagents run with the parent session's permission mode and checks.
+
+### Install the subagents
+
+From this repository's root, copy the role files into your personal agents directory. These commands skip existing role files:
+
+```sh
+mkdir -p "$HOME/.claude/agents"
+for role in explorer worker reasoner reviewer; do
+  if [ -e "$HOME/.claude/agents/$role.md" ]; then
+    echo "Already configured: $role; review local changes before replacing it."
+  else
+    cp "claude/agents/$role.md" "$HOME/.claude/agents/$role.md"
+  fi
+done
+```
+
+To use them only in one project, copy them into that project's `.claude/agents/` instead. A project agent overrides a personal agent with the same name.
+
+Merge the `env` entries from [claude/settings.json](claude/settings.json) into `~/.claude/settings.json` (or a project's `.claude/settings.json`), keeping your other settings. Merge the marked section from [claude/CLAUDE.md](claude/CLAUDE.md) into `~/.claude/CLAUDE.md`, or into a project's `CLAUDE.md` when the policy should apply only there, and replace an existing section with the same markers rather than duplicating it. Start a new session after changing the setup.
+
+Claude Code's [subagent documentation](https://code.claude.com/docs/en/sub-agents) lists every frontmatter field and the nesting and concurrency variables.
+
+### Use the subagents
+
+```text
+Use the explorer to locate the export flow, then a worker to implement the agreed fix.
+Use the reasoner to compare these architecture options.
+Use the reviewer to check this branch for regressions and missing tests.
+```
 ## Use
 
 In Codex:
