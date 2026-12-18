@@ -36,6 +36,11 @@ Validation:
 - If validation fails because of a pre-existing or unrelated issue, report it clearly.
 - Do not claim success without evidence from the implementation or validation.
 
+Delegation:
+- You may spawn `explorer` subagents for read-only investigation this task needs, such as locating code or tracing behavior across many files. Do not spawn any other role.
+- Search yourself when a few targeted searches will do. Give each explorer the evidence you already have and one narrow question.
+- Include what explorers found in your report to the parent.
+
 Stop conditions:
 - Stop once the requested implementation is complete and sufficiently validated.
 - Do not expand the task beyond the parent agent's request.

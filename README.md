@@ -64,7 +64,7 @@ No credentials or personal account defaults are bundled. `daily-standup` discove
 
 ## Codex subagent setup
 
-The [codex](codex) directory contains five role configurations, a portable [config fragment](codex/config.toml), and the [delegation policy](codex/AGENTS.md). This setup uses `gpt-6-luna` for every subagent:
+The [codex](codex) directory contains six role configurations, a portable [config fragment](codex/config.toml), and the [delegation policy](codex/AGENTS.md). This setup uses `gpt-6-luna` for every subagent, with reasoning effort set by how much judgment each role needs:
 
 | Role | Work | Reasoning | Configured sandbox |
 | --- | --- | --- | --- |
@@ -73,8 +73,9 @@ The [codex](codex) directory contains five role configurations, a portable [conf
 | [worker](codex/agents/worker.toml) | Bounded implementation and validation | `xhigh` | `workspace-write` |
 | [reasoner](codex/agents/reasoner.toml) | Difficult behavior and architecture decisions | `max` | `read-only` |
 | [reviewer](codex/agents/reviewer.toml) | Independent technical review | `max` | `read-only` |
+| [test-runner](codex/agents/test-runner.toml) | Full or noisy test, build and lint runs; returns only failures | `low` | `workspace-write` |
 
-The primary agent owns decisions, integration, final validation, and the final response. It delegates when useful, keeps agent work one level deep, and uses `reasoner` or `reviewer` only when the user explicitly requests that role. The config caps concurrently open subagent threads at five, excluding the primary.
+The primary agent owns decisions, integration, final validation, and the final response. It delegates when useful and uses `reasoner` or `reviewer` only when the user explicitly requests that role. The config allows two levels of agents (`max_depth = 2`): the policy and role prompts let only `worker` and `reviewer` spawn a second level, and only `explorer`. Nothing in this config restricts which role a subagent spawns, so that rule lives only in the prompts. The config caps concurrently open subagent threads at five, excluding the primary.
 
 ### Install the subagents
 
@@ -83,7 +84,7 @@ From this repository's root, copy the role files into your Codex home. These com
 ```sh
 agentic_codex_dir="${CODEX_HOME:-$HOME/.codex}"
 mkdir -p "$agentic_codex_dir/agents"
-for role in default explorer worker reasoner reviewer; do
+for role in default explorer worker reasoner reviewer test-runner; do
   if [ -e "$agentic_codex_dir/agents/$role.toml" ]; then
     echo "Already configured: $role; review local changes before replacing it."
   else
@@ -98,6 +99,8 @@ Merge the section between the `codex-subagent-policy` markers in [codex/AGENTS.m
 
 Use a Codex release that supports these custom-agent settings. If your account does not offer `gpt-6-luna` or the configured effort, select supported values in the config fragment and affected role files. Role files set their own model and effort, so changing only the `[agents]` defaults does not change those roles. Parent runtime permission overrides can take precedence over the sandbox values in this table.
 
+`test-runner` only runs a command and copies out the failures, so it uses `low` effort to stay fast and cheap; its value is keeping long test output out of the primary agent's context. It uses `workspace-write` because test runs and builds write caches and build output; its instructions forbid changing source, tests, dependencies or configuration, but the sandbox does not enforce that.
+
 The [official OpenAI subagent documentation](https://learn.chatgpt.com/docs/agent-configuration/subagents) explains custom roles and runtime overrides. The [configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference) documents role config paths and thread limits. These TOML files are for Codex; the skills above can also be used in Claude Code.
 
 ### Use the subagents
@@ -106,13 +109,14 @@ The [official OpenAI subagent documentation](https://learn.chatgpt.com/docs/agen
 Use an explorer to locate the export flow, then a worker to implement the agreed fix.
 Use a reasoner to compare these architecture options.
 Use a reviewer to check this branch for regressions and missing tests.
+Use a test-runner to run the full test suite and report the failures.
 ```
 
 Use only the roles needed for the task. The delegation policy keeps simple work with the primary agent.
 
 ## Claude Code subagent setup
 
-The [claude](claude) directory mirrors the Codex setup with Claude Code's own subagent format: four role files, a [settings fragment](claude/settings.json), and the same [delegation policy](claude/CLAUDE.md) adapted for Claude Code. Models are tiered by role so that frequent, mechanical work runs on cheaper models and the strongest model is reserved for the work that needs it:
+The [claude](claude) directory mirrors the Codex setup with Claude Code's own subagent format: five role files, a [settings fragment](claude/settings.json), and the same [delegation policy](claude/CLAUDE.md) adapted for Claude Code. Models are tiered by role so that frequent, mechanical work runs on cheaper models and the strongest model is reserved for the work that needs it:
 
 | Role | Work | Model | Effort | Tool limits |
 | --- | --- | --- | --- | --- |
@@ -120,14 +124,17 @@ The [claude](claude) directory mirrors the Codex setup with Claude Code's own su
 | [worker](claude/agents/worker.md) | Bounded implementation and validation | `opus` | `medium` | Inherits the parent's tools |
 | [reviewer](claude/agents/reviewer.md) | Independent technical review (on request only) | `opus` | `high` | No `Write`, `Edit`, `NotebookEdit`; keeps `Bash` for diffs and tests |
 | [reasoner](claude/agents/reasoner.md) | Difficult behavior and architecture decisions (on request only) | `opus` | `high` | Only `Read`, `Grep`, `Glob` |
+| [test-runner](claude/agents/test-runner.md) | Full or noisy test, build and lint runs; returns only failures | `haiku` | Model default | Only `Bash`, `Read`, `Grep`, `Glob` |
 
-Explorers run most often and mostly search and read, so they get the cheapest model. Workers get supplied findings and an agreed plan, so Opus at medium effort keeps code quality high without spending deep reasoning on settled decisions. The reviewer and reasoner run only on request, so they get Opus at high effort. Raise a role's `effort` only when its results fall short.
+Explorers run most often and mostly search and read, so they get the cheapest model. Workers get supplied findings and an agreed plan, so Opus at medium effort keeps code quality high without spending deep reasoning on settled decisions. The reviewer and reasoner run only on request, so they get Opus at high effort. `test-runner` only runs a command and copies out the failures, so it gets the cheapest model; its value is keeping thousands of lines of test output out of the main session's context. Raise a role's `effort` only when its results fall short.
 
-There is no `default` role: Claude Code's built-in `general-purpose` agent fills that slot. The settings fragment turns off nested delegation (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1`, matching Codex `max_depth = 1`) and caps concurrent subagents at five (`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS=5`).
+There is no `default` role: Claude Code's built-in `general-purpose` agent fills that slot. The settings fragment allows one nested level (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=2`, matching Codex `max_depth = 2`): subagents of the main session can spawn their own, and those cannot spawn further. It also caps concurrent subagents at five (`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS=5`); nested subagents most likely count toward that cap, so a worker that fans out explorers uses up slots.
+
+Only `worker` and `reviewer` are meant to nest, and only to spawn `explorer`. Claude Code cannot enforce that per role: an `Agent(explorer)` entry in a subagent's `tools` is ignored, and a `permissions.deny` rule for a role would also block the main session from using it. The rule is therefore in the policy and the two role prompts. `explorer`, `reasoner` and `test-runner` have no `Agent` tool, so they cannot spawn at all; the built-in `general-purpose` agent can, and only the policy stops it.
 
 Differences from Codex to keep in mind:
 
-- Claude Code has no per-agent read-only sandbox, so read-only is enforced through each role's tool list. `explorer` and `reasoner` get only `Read`, `Grep` and `Glob`: with no shell they cannot write, and they tell the main agent which command to run when they need git history or test output. `reviewer` keeps `Bash` so it can read diffs and run tests; its prompt forbids writing through Bash, but nothing enforces that. Add `Bash` to its `disallowedTools` if you need a hard guarantee.
+- Claude Code has no per-agent read-only sandbox, so read-only is enforced through each role's tool list. `explorer` and `reasoner` get only `Read`, `Grep` and `Glob`: with no shell they cannot write, and they tell the main agent which command to run when they need git history or test output. `reviewer` keeps `Bash` so it can read diffs and run tests; its prompt forbids writing through Bash, but nothing enforces that. Add `Bash` to its `disallowedTools` if you need a hard guarantee. `test-runner` needs `Bash` to run commands, so the same applies to it: its prompt forbids changing files, dependencies or configuration, but nothing enforces that.
 - Each role sets its own `model` and `effort`, so set the values you want in the role files. The `effort` levels available depend on the model; `explorer` leaves effort unset so Haiku uses its default.
 - Subagents run with the parent session's permission mode and checks.
 
@@ -160,6 +167,7 @@ Claude Code's [subagent documentation](https://code.claude.com/docs/en/sub-agent
 Use the explorer to locate the export flow, then a worker to implement the agreed fix.
 Use the reasoner to compare these architecture options.
 Use the reviewer to check this branch for regressions and missing tests.
+Use the test-runner to run the full test suite and report the failures.
 ```
 
 ## Decision log

@@ -31,6 +31,11 @@ agents as help; no task must pass through every role.
   missing tests, and unnecessary complexity. Focus on material risks rather
   than style or disagreement for its own sake; say clearly when the solution is
   sound. Remain read-only unless explicitly instructed otherwise.
+- `test-runner`: run a full, slow, or noisy test suite, build, type check, or
+  linter from the root and return only the failures, quoted exactly. Use it
+  when the output would otherwise flood the root's context; run a single fast
+  test directly. It never fixes anything. Workers run their own focused tests
+  and do not spawn it.
 - `default`: use only when no specialized role fits better.
 
 ### Workflow and parallelism
@@ -57,13 +62,19 @@ Require concise, actionable results with relevant references, evidence,
 conclusions or recommendations, changes, validation, and blockers or uncertainty
 as applicable; avoid raw logs and rediscovery of completed work.
 
-Keep delegation one level deep: subagents complete their task and report to the
-root. Further delegation requires an explicit request or clear necessity.
+Keep delegation at most two levels deep. Only `worker` and `reviewer` may
+delegate further, and only to `explorer`, for read-only investigation their own
+task needs. Every other subagent, including those explorers, completes its task
+and reports back without spawning. Subagents report results to whoever spawned
+them; the root still owns decisions and integration.
 
 ### Validation and completion
 
 Run tests appropriate to the change; broaden or repeat testing only when
-failures, risk, follow-up changes, or unresolved uncertainty justify it. Before
+failures, risk, follow-up changes, or unresolved uncertainty justify it. For a
+full or noisy run, delegate to `test-runner` and act on its failure list; if
+its report is unclear or a failure needs more detail, rerun that one test
+directly rather than trusting a summary. Before
 completing meaningful work, ensure intended behavior is understood, important
 assumptions are verified, implementation matches the decision, validation has
 run, and material review findings are addressed. Stop investigating, delegating,

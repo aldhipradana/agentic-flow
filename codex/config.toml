@@ -7,7 +7,7 @@ enabled = true
 default_subagent_model = "gpt-6-luna"
 default_subagent_reasoning_effort = "xhigh"
 max_concurrent_threads_per_session = 5
-max_depth = 1
+max_depth = 2
 
 [agents.default]
 config_file = "./agents/default.toml"
@@ -23,3 +23,6 @@ config_file = "./agents/reasoner.toml"
 
 [agents.reviewer]
 config_file = "./agents/reviewer.toml"
+
+[agents.test-runner]
+config_file = "./agents/test-runner.toml"
