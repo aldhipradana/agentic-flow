@@ -133,22 +133,24 @@ Differences from Codex to keep in mind:
 
 ### Install the subagents
 
-From this repository's root, copy the role files into your personal agents directory. These commands skip existing role files:
+From this repository's root, run the installer (Python 3.8+, standard library only; on Windows use `python` or `py`):
 
 ```sh
-mkdir -p "$HOME/.claude/agents"
-for role in explorer worker reasoner reviewer; do
-  if [ -e "$HOME/.claude/agents/$role.md" ]; then
-    echo "Already configured: $role; review local changes before replacing it."
-  else
-    cp "claude/agents/$role.md" "$HOME/.claude/agents/$role.md"
-  fi
-done
+python3 claude/install.py --dry-run   # show what would change
+python3 claude/install.py             # install for your user, in ~/.claude/
 ```
 
-To use them only in one project, copy them into that project's `.claude/agents/` instead. A project agent overrides a personal agent with the same name.
+It installs three things:
 
-Merge the `env` entries from [claude/settings.json](claude/settings.json) into `~/.claude/settings.json` (or a project's `.claude/settings.json`), keeping your other settings. Merge the section between the `claude-subagent-policy` markers in [claude/CLAUDE.md](claude/CLAUDE.md) into `~/.claude/CLAUDE.md`, or into a project's `CLAUDE.md` when the policy should apply only there, and replace an existing section with the same markers rather than duplicating it. Start a new session after changing the setup.
+- The role files into `~/.claude/agents/`.
+- The `env` entries from [claude/settings.json](claude/settings.json) into `~/.claude/settings.json`, keeping your other settings. A `settings.json.bak` copy is saved whenever the file is rewritten.
+- The section between the `claude-subagent-policy` markers in [claude/CLAUDE.md](claude/CLAUDE.md) into `~/.claude/CLAUDE.md`. It is appended when the file has no such section and the rest of the file is left as it is. The decision-log section is not installed; see [Decision log](#decision-log).
+
+Running it again is safe: anything already matching is reported as up to date. A role file, env value or policy section you changed locally is kept and reported as skipped. Pass `--force` to replace those with this repository's versions; each file it replaces is first saved beside it as `<name>.bak`. The installer stops with an error, changing nothing in that file, when `settings.json` is not valid JSON or `CLAUDE.md` has unmatched policy markers.
+
+To use the setup in one project only, pass `--project <dir>`. It writes to `<dir>/.claude/agents/`, `<dir>/.claude/settings.json` and `<dir>/CLAUDE.md`. A project agent overrides a personal agent with the same name.
+
+The installer copies files, so later changes in this repository reach your setup only when you run it again. Start a new session after installing.
 
 Claude Code's [subagent documentation](https://code.claude.com/docs/en/sub-agents) lists every frontmatter field and the nesting and concurrency variables.
 
@@ -224,8 +226,10 @@ Run the helpers' regression tests from the repository root:
 python3 -m unittest discover -s tests -v
 python3 -m unittest discover -s skills/create-issue -p 'test_*.py' -v
 python3 -m unittest discover -s skills/create-mod -p 'test_*.py' -v
+python3 -m unittest discover -s claude -p 'test_*.py' -v
 ```
 
 Tests cover remote/reference parsing, GitHub comment pagination, API errors, attachment host boundaries, and the saved evidence/digest.
 The posting tests use an in-memory forge and cover retry identity, duplicate prevention, body corrections, cross-repository links, and dry-run rejection of changed targets.
 `create-mod`'s tests cover every starter shape's layout, placeholder filling, safe description quoting, name checks, refusal to overwrite, and exit codes and cleanup after a failed write. Its `evals/` folder holds test prompts for `claude plugin eval`.
+The subagent installer's tests cover a fresh install, idempotent reruns, dry runs, keeping other settings and local changes, `--force` with backups, invalid settings, unmatched policy markers, line endings, and `--project`.
