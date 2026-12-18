@@ -7,6 +7,7 @@ Reusable skills for Codex and Claude Code, plus matching subagent setups for bot
 | [check-issue](skills/check-issue/SKILL.md) | Analyze GitHub or Gitea issues using their text, comments, available images, and repository code. Analysis is the default; implementation requires a request to fix the issue. |
 | [create-issue](skills/create-issue/SKILL.md) | Turn requests and findings into grounded GitHub or Gitea issue drafts, then create, comment on, or update issues after the required user approval. |
 | [daily-standup](skills/daily-standup/SKILL.md) | Produce a copyable Yesterday/Today standup from verified personal work across local Git repositories, GitHub, and Gitea. |
+| [record-decision](skills/record-decision/SKILL.md) | Record decisions, constraints and open questions the user makes or confirms in the project's shared `CONTEXT.md`, and load that file in every later session. See [Decision log](#decision-log). |
 | [create-mod](skills/create-mod/SKILL.md) | Claude Code only. Create or update a Claude Code mod in the current project's `.claude/skills/<name>/` from a tested starter (pane, band, status line, tool guard, slash command or blank), build what the user described, and validate it. |
 
 ## Install
@@ -17,7 +18,7 @@ Ask Codex:
 
 ```text
 Use $skill-installer to install skills/check-issue, skills/create-issue,
-and skills/daily-standup
+skills/daily-standup, and skills/record-decision
 from aldhipradana/agentic-flow on the master branch.
 ```
 
@@ -31,7 +32,7 @@ Clone the repository, then copy the complete skill directories into your persona
 git clone https://github.com/aldhipradana/agentic-flow.git
 cd agentic-flow
 mkdir -p "$HOME/.claude/skills"
-for skill in check-issue create-issue daily-standup create-mod; do
+for skill in check-issue create-issue daily-standup record-decision create-mod; do
   if [ -e "$HOME/.claude/skills/$skill" ]; then
     echo "Already installed: $skill; review local changes before replacing it."
   else
@@ -93,7 +94,7 @@ done
 
 Merge [codex/config.toml](codex/config.toml) into your existing `$CODEX_HOME/config.toml` (normally `~/.codex/config.toml`). Update existing `[features]`, `[agents]`, and role tables rather than appending duplicate tables. The `./agents/` paths resolve relative to that config file, so they work after copying the roles into the same Codex home. Keep your existing main-agent model, authentication, providers, plugins, and project settings.
 
-Merge the marked section from [codex/AGENTS.md](codex/AGENTS.md) into your personal `$CODEX_HOME/AGENTS.md`, or into a project's `AGENTS.md` when the policy should apply only there. Preserve other instructions and replace an existing section with the same markers rather than duplicating it. Restart Codex after changing the setup.
+Merge the section between the `codex-subagent-policy` markers in [codex/AGENTS.md](codex/AGENTS.md) into your personal `$CODEX_HOME/AGENTS.md`, or into a project's `AGENTS.md` when the policy should apply only there. Preserve other instructions and replace an existing section with the same markers rather than duplicating it. Restart Codex after changing the setup.
 
 Use a Codex release that supports these custom-agent settings. If your account does not offer `gpt-6-luna` or the configured effort, select supported values in the config fragment and affected role files. Role files set their own model and effort, so changing only the `[agents]` defaults does not change those roles. Parent runtime permission overrides can take precedence over the sandbox values in this table.
 
@@ -147,7 +148,7 @@ done
 
 To use them only in one project, copy them into that project's `.claude/agents/` instead. A project agent overrides a personal agent with the same name.
 
-Merge the `env` entries from [claude/settings.json](claude/settings.json) into `~/.claude/settings.json` (or a project's `.claude/settings.json`), keeping your other settings. Merge the marked section from [claude/CLAUDE.md](claude/CLAUDE.md) into `~/.claude/CLAUDE.md`, or into a project's `CLAUDE.md` when the policy should apply only there, and replace an existing section with the same markers rather than duplicating it. Start a new session after changing the setup.
+Merge the `env` entries from [claude/settings.json](claude/settings.json) into `~/.claude/settings.json` (or a project's `.claude/settings.json`), keeping your other settings. Merge the section between the `claude-subagent-policy` markers in [claude/CLAUDE.md](claude/CLAUDE.md) into `~/.claude/CLAUDE.md`, or into a project's `CLAUDE.md` when the policy should apply only there, and replace an existing section with the same markers rather than duplicating it. Start a new session after changing the setup.
 
 Claude Code's [subagent documentation](https://code.claude.com/docs/en/sub-agents) lists every frontmatter field and the nesting and concurrency variables.
 
@@ -158,6 +159,27 @@ Use the explorer to locate the export flow, then a worker to implement the agree
 Use the reasoner to compare these architecture options.
 Use the reviewer to check this branch for regressions and missing tests.
 ```
+
+## Decision log
+
+Decisions made in one session are easy to lose by the next, and assistant memory is per-user, so a teammate's decisions never reach your sessions. The decision log keeps them in a `CONTEXT.md` at each project's root, committed with the code:
+
+- **Decisions:** what was chosen, why, what was rejected, who decided, and a commit, PR or issue reference.
+- **Constraints:** rules that come from outside the code, such as contracts, regulations or infrastructure limits.
+- **Open questions:** items raised but not yet decided.
+
+The main agent writes an entry when the user makes or confirms a decision, while it still has the full context, using the `record-decision` skill. Nothing summarizes whole sessions after the fact, so routine work adds nothing to the file. The first time, the skill also adds `@CONTEXT.md` to the project's `CLAUDE.md`, or a read instruction to its `AGENTS.md`, so every later session loads the file.
+
+### Set it up
+
+1. Install the `record-decision` skill as shown under [Install](#install).
+2. Merge the decision-log section from [claude/CLAUDE.md](claude/CLAUDE.md) (between the `claude-decision-log` markers) into `~/.claude/CLAUDE.md`, and from [codex/AGENTS.md](codex/AGENTS.md) (between the `codex-decision-log` markers) into `$CODEX_HOME/AGENTS.md`. It is independent of the subagent policy, so you can install either section alone. Replace an existing section with the same markers rather than duplicating it.
+3. Start a new session.
+
+Each project gets its `CONTEXT.md` the first time a decision is recorded there. Commit it, together with the line the skill added to `CLAUDE.md` or `AGENTS.md`, so teammates get both on their next pull.
+
+The whole file is loaded into every session, so keep it short and correct: review `CONTEXT.md` changes like code, and run `/record-decision prune` when it grows past about 150 lines or stops matching the code.
+
 ## Use
 
 In Codex:
@@ -169,6 +191,16 @@ $daily-standup — use Asia/Makassar; today I plan to finish the export flow
 ```
 
 In Claude Code, invoke `/check-issue`, `/create-issue`, or `/daily-standup` with the same arguments. Ordinary requests such as “check this issue”, “draft an issue for this”, or “generate my daily standup” can also select the skills.
+
+`record-decision` records a decision, constraint or open question in the project's `CONTEXT.md`. With the decision-log policy installed, the assistant also uses it on its own when you make or confirm a decision:
+
+```text
+/record-decision we keep exports as background jobs; streaming breaks on mobile
+/record-decision constraint: customer data stays in the EU region
+/record-decision prune
+```
+
+In Codex, use `$record-decision` with the same arguments.
 
 Issue analysis and standup generation leave repository files and forge records untouched. To implement an issue fix, request it explicitly; publishing, commenting, and other external actions need their own authorization.
 
