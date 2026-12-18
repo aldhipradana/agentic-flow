@@ -115,10 +115,10 @@ The [claude](claude) directory mirrors the Codex setup with Claude Code's own su
 
 | Role | Work | Model | Effort | Tool limits |
 | --- | --- | --- | --- | --- |
-| [explorer](claude/agents/explorer.md) | Focused repository investigation | `haiku` | Model default | No `Write`, `Edit`, `NotebookEdit` |
+| [explorer](claude/agents/explorer.md) | Focused repository investigation | `haiku` | Model default | Only `Read`, `Grep`, `Glob` |
 | [worker](claude/agents/worker.md) | Bounded implementation and validation | `opus` | `medium` | Inherits the parent's tools |
-| [reviewer](claude/agents/reviewer.md) | Independent technical review (on request only) | `opus` | `high` | No `Write`, `Edit`, `NotebookEdit` |
-| [reasoner](claude/agents/reasoner.md) | Difficult behavior and architecture decisions (on request only) | `opus` | `high` | No `Write`, `Edit`, `NotebookEdit` |
+| [reviewer](claude/agents/reviewer.md) | Independent technical review (on request only) | `opus` | `high` | No `Write`, `Edit`, `NotebookEdit`; keeps `Bash` for diffs and tests |
+| [reasoner](claude/agents/reasoner.md) | Difficult behavior and architecture decisions (on request only) | `opus` | `high` | Only `Read`, `Grep`, `Glob` |
 
 Explorers run most often and mostly search and read, so they get the cheapest model. Workers get supplied findings and an agreed plan, so Opus at medium effort keeps code quality high without spending deep reasoning on settled decisions. The reviewer and reasoner run only on request, so they get Opus at high effort. Raise a role's `effort` only when its results fall short.
 
@@ -126,7 +126,7 @@ There is no `default` role: Claude Code's built-in `general-purpose` agent fills
 
 Differences from Codex to keep in mind:
 
-- Claude Code has no per-agent read-only sandbox. The read-only roles lose the file-editing tools but keep `Bash` so they can run `git log`, `grep` and similar commands; their prompts forbid writing through it, but nothing enforces that. Add `Bash` to `disallowedTools` in a role file if you need a hard guarantee.
+- Claude Code has no per-agent read-only sandbox, so read-only is enforced through each role's tool list. `explorer` and `reasoner` get only `Read`, `Grep` and `Glob`: with no shell they cannot write, and they tell the main agent which command to run when they need git history or test output. `reviewer` keeps `Bash` so it can read diffs and run tests; its prompt forbids writing through Bash, but nothing enforces that. Add `Bash` to its `disallowedTools` if you need a hard guarantee.
 - Each role sets its own `model` and `effort`, so set the values you want in the role files. The `effort` levels available depend on the model; `explorer` leaves effort unset so Haiku uses its default.
 - Subagents run with the parent session's permission mode and checks.
 

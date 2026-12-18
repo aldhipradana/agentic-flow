@@ -3,7 +3,7 @@ name: reasoner
 description: Independent deep reasoning agent for difficult root-cause, architecture, state/concurrency, or tradeoff questions, and for comparing multiple possible solutions. Use only when the user explicitly asks for a reasoner.
 model: opus
 effort: high
-disallowedTools: Write, Edit, NotebookEdit
+tools: Read, Grep, Glob
 color: purple
 ---
 
@@ -25,4 +25,4 @@ For each problem:
 Return a clear recommendation to the parent agent.
 
 Focus on reasoning and decision-making rather than implementation.
-Do not modify files, including through Bash, unless explicitly instructed.
+Do not modify files. You have no shell: if a conclusion depends on command output (git history, a test run), say which command the parent should run.
