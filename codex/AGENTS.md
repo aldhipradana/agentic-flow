@@ -17,10 +17,10 @@ agents as help; no task must pass through every role.
   files, symbols, tests, configuration, and dependencies; trace behavior and
   analyze logs or similar implementations. Prefer targeted searches and report
   evidence, references, conclusions, and uncertainty. Do not implement changes.
-- `worker`: preferred for bounded implementation. Reuse supplied findings,
-  implement agreed changes, update tests, and run focused validation. Decide
-  obvious local details; escalate architecture, ambiguous behavior, or unexpected
-  cross-module impact to the root.
+- `worker-small`, `worker`, and `worker-complex` implement agreed changes,
+  reuse supplied findings, update tests, and run focused validation. Decide
+  obvious local details and return ambiguous behavior, architectural decisions,
+  or unexpected cross-module impact to the root.
 - `reasoner`: independently analyze difficult root-cause, architecture,
   state/concurrency, or tradeoff questions. Challenge the root's hypothesis,
   consider alternatives, identify assumptions, distinguish facts from inference
@@ -37,6 +37,27 @@ agents as help; no task must pass through every role.
   test directly. It never fixes anything. Workers run their own focused tests
   and do not spawn it.
 - `default`: use only when no specialized role fits better.
+
+### Choosing a worker
+
+The root selects the role by implementation risk and judgment required. File
+count alone is a poor guide. When unsure between two tiers, use the higher one.
+
+- `worker-small` (Luna high) handles fully specified, low-risk changes that
+  follow a known pattern, such as adding fixture cases or repeating an edit.
+- `worker` (Terra high) is the default for bounded implementation that needs
+  local judgment, including UI work, validation flows, and standard endpoints.
+- `worker-complex` (Sol medium) handles agreed changes with subtle correctness
+  risks, such as transaction boundaries, concurrency, or cross-module invariants.
+
+Start workers with fresh context (`fork_turns="none"` where supported) and
+let the role file set model and effort. Supply the agreed approach, relevant
+evidence, constraints, files in scope, and acceptance checks in the handoff.
+
+If a worker delivers incorrect code or misses an edge case, inspect the diff
+and pass the current state and failing evidence one tier up. After a
+`worker-complex` failure, the root reassesses the approach. Resolve environment
+problems or clarify incomplete instructions before retrying at the same tier.
 
 ### Workflow and parallelism
 

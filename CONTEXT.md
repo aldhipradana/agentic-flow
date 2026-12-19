@@ -5,14 +5,19 @@ Maintained with the record-decision skill; edit by hand when needed.
 
 ## Decisions
 
+- **2026-12-20: The Codex root chooses workers by implementation risk and judgment, using `worker-small` (GPT-6 Luna high) for known patterns, `worker` (GPT-6.1 Terra high) by default, and `worker-complex` (GPT-6.2 Sol medium) for subtle correctness risks.**
+  Why: save credits on predictable work, keep Terra as the implementation baseline, and reserve Sol for costly mistakes. Choose the higher tier when unsure. Escalate incorrect implementations one tier, resolve environment or briefing issues at the same tier, and reassess after Sol fails.
+  Rejected: routing by file count alone or adding a separate quick tier before comparing first-pass success, elapsed time, and credits per completed task.
+  Who: aldhipradana.
+
 - **2026-12-19: The Claude Code main agent picks each worker's model and effort per task: Sonnet medium for fully specified changes to one or two files that need no judgment, Sonnet high for small, clearly specified changes that must fit surrounding code, otherwise the role default Opus medium.**
   Why: small, straightforward tasks should run cheap and fast instead of mostly on Opus. The main agent picks the higher tier when unsure and reruns a failed Sonnet task one tier up, because a redo costs more than the saving.
   Rejected: a separate Jev-style decider subagent role, because the main agent already has the task in context and a subagent call costs more than it saves on small tasks.
   Who: aldhipradana.
 
-- **2026-12-19: Codex subagent models are tiered by role: explorer `gpt-6-luna` at medium effort, worker `gpt-6.1-terra` high, reviewer and reasoner `gpt-6.2-sol` high; test-runner stays `gpt-6-luna` low.**
-  Why: the explorer is called often, so it stays on the cheapest model, at medium rather than low effort for accuracy; stronger models go to implementation and the on-request review and reasoning, and the reviewer gets high effort because catching subtle bugs is its job. `gpt-6.2-terra` was not offered, so the worker uses `gpt-6.1-terra`, at high rather than medium effort.
-  Rejected: `gpt-6-luna` at xhigh or max effort for every role; Astra models.
+- **2026-12-19: Other Codex roles keep `explorer` on GPT-6 Luna medium, `test-runner` on Luna low, and the on-request `reviewer` and `reasoner` on GPT-6.2 Sol high.**
+  Why: frequent searches need accuracy at low cost, test output filtering is simple, and review needs enough reasoning to catch subtle bugs.
+  Rejected: Luna at xhigh or max effort for every role and Astra models for subagents.
   Who: aldhipradana.
 
 - **2026-12-19: Subagents may nest one level (Claude Code `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=2`, Codex `max_depth = 2`), and only `worker` and `reviewer` may spawn, and only `explorer`.**

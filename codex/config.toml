@@ -15,8 +15,14 @@ config_file = "./agents/default.toml"
 [agents.explorer]
 config_file = "./agents/explorer.toml"
 
+[agents.worker-small]
+config_file = "./agents/worker-small.toml"
+
 [agents.worker]
 config_file = "./agents/worker.toml"
+
+[agents.worker-complex]
+config_file = "./agents/worker-complex.toml"
 
 [agents.reasoner]
 config_file = "./agents/reasoner.toml"

@@ -64,18 +64,26 @@ No credentials or personal account defaults are bundled. `daily-standup` discove
 
 ## Codex subagent setup
 
-The [codex](codex) directory contains six role configurations, a portable [config fragment](codex/config.toml), and the [delegation policy](codex/AGENTS.md). Models and reasoning effort are tiered by role, like the Claude Code setup: frequent work runs on the fast, cheap `gpt-6-luna`, implementation on `gpt-6.1-terra`, and the on-request reviewer and reasoner on `gpt-6.2-sol`:
+The [codex](codex) directory contains eight role configurations, a portable [config fragment](codex/config.toml), and the [delegation policy](codex/AGENTS.md). The primary agent picks a role for each delegated task. Each role file sets its model and reasoning effort.
 
-| Role | Work | Model | Reasoning | Configured sandbox |
-| --- | --- | --- | --- | --- |
-| [default](codex/agents/default.toml) | General-purpose fallback | `gpt-6-luna` | `xhigh` | Inherits the parent |
-| [explorer](codex/agents/explorer.toml) | Focused repository investigation | `gpt-6-luna` | `medium` | `read-only` |
-| [worker](codex/agents/worker.toml) | Bounded implementation and validation | `gpt-6.1-terra` | `high` | `workspace-write` |
-| [reviewer](codex/agents/reviewer.toml) | Independent technical review (on request only) | `gpt-6.2-sol` | `high` | `read-only` |
-| [reasoner](codex/agents/reasoner.toml) | Difficult behavior and architecture decisions (on request only) | `gpt-6.2-sol` | `high` | `read-only` |
-| [test-runner](codex/agents/test-runner.toml) | Full or noisy test, build and lint runs; returns only failures | `gpt-6-luna` | `low` | `workspace-write` |
+| Role | Work | Model | Reasoning |
+| --- | --- | --- | --- |
+| [default](codex/agents/default.toml) | General-purpose fallback | `gpt-6-luna` | `xhigh` |
+| [explorer](codex/agents/explorer.toml) | Read-only repository investigation | `gpt-6-luna` | `medium` |
+| [worker-small](codex/agents/worker-small.toml) | Low-risk changes following a known pattern | `gpt-6-luna` | `high` |
+| [worker](codex/agents/worker.toml) | Standard bounded implementation, including UI work | `gpt-6.1-terra` | `high` |
+| [worker-complex](codex/agents/worker-complex.toml) | Agreed changes with subtle correctness risks | `gpt-6.2-sol` | `medium` |
+| [reviewer](codex/agents/reviewer.toml) | Independent technical review (on request only) | `gpt-6.2-sol` | `high` |
+| [reasoner](codex/agents/reasoner.toml) | Difficult behavior and architecture decisions (on request only) | `gpt-6.2-sol` | `high` |
+| [test-runner](codex/agents/test-runner.toml) | Full or noisy test, build and lint runs; returns only failures | `gpt-6-luna` | `low` |
 
-The explorer is called most often, so it stays on the cheapest model, at medium effort so its searches stay accurate. `gpt-6.2-terra` was not offered when this was set up, so the worker uses `gpt-6.1-terra`; switch it when a newer Terra is available.
+### How Codex chooses a worker
+
+The primary agent handles trivial edits locally. For delegated implementation, it weighs the risk of a mistake and the judgment required. Repeating a known edit across ten files can fit `worker-small`. A validation flow that needs to fit existing code goes to `worker`, the default. Even a one-line change to a transaction boundary can merit `worker-complex`. When unsure between tiers, the primary agent picks the higher one.
+
+Workers start with fresh context (`fork_turns="none"` where supported). The primary agent passes the agreed design, evidence, constraints, scope, and acceptance checks. If an implementation is wrong or misses an edge case, the primary agent inspects the work and sends the current diff and failure evidence to the next tier. After a `worker-complex` failure it reassesses the approach. Missing dependencies and unclear instructions are resolved before retrying the same tier.
+
+To evaluate the tiers, compare first-pass success, elapsed time, and total credits per completed task, including retries, on similar work.
 
 The primary agent owns decisions, integration, final validation, and the final response. It delegates when useful and uses `reasoner` or `reviewer` only when the user explicitly requests that role. The config allows two levels of agents (`max_depth = 2`): the policy and role prompts let only `worker` and `reviewer` spawn a second level, and only `explorer`. Nothing in this config restricts which role a subagent spawns, so that rule lives only in the prompts. The config caps concurrently open subagent threads at five, excluding the primary.
 
@@ -86,7 +94,7 @@ From this repository's root, copy the role files into your Codex home. These com
 ```sh
 agentic_codex_dir="${CODEX_HOME:-$HOME/.codex}"
 mkdir -p "$agentic_codex_dir/agents"
-for role in default explorer worker reasoner reviewer test-runner; do
+for role in default explorer worker-small worker worker-complex reasoner reviewer test-runner; do
   if [ -e "$agentic_codex_dir/agents/$role.toml" ]; then
     echo "Already configured: $role; review local changes before replacing it."
   else
@@ -99,9 +107,9 @@ Merge [codex/config.toml](codex/config.toml) into your existing `$CODEX_HOME/con
 
 Merge the section between the `codex-subagent-policy` markers in [codex/AGENTS.md](codex/AGENTS.md) into your personal `$CODEX_HOME/AGENTS.md`, or into a project's `AGENTS.md` when the policy should apply only there. Preserve other instructions and replace an existing section with the same markers rather than duplicating it. Restart Codex after changing the setup.
 
-Use a Codex release that supports these custom-agent settings. If your account does not offer one of these models or the configured effort, select supported values in the config fragment and affected role files. Role files set their own model and effort, so changing only the `[agents]` defaults does not change those roles. Parent runtime permission overrides can take precedence over the sandbox values in this table.
+Use a Codex release that supports these custom-agent settings. If your account does not offer one of these models or the configured effort, select supported values in the config fragment and affected role files. Role files set their own model and effort, so changing only the `[agents]` defaults does not change those roles.
 
-`test-runner` only runs a command and copies out the failures, so it uses `low` effort to stay fast and cheap; its value is keeping long test output out of the primary agent's context. It uses `workspace-write` because test runs and builds write caches and build output; its instructions forbid changing source, tests, dependencies or configuration, but the sandbox does not enforce that.
+Subagents inherit the parent's sandbox and approval settings. A role's `sandbox_mode` field cannot override them. Read-only behavior and the `test-runner` restriction on editing project files depend on instructions. Choose parent permissions that allow any required edits, test caches, and build output.
 
 The [official OpenAI subagent documentation](https://learn.chatgpt.com/docs/agent-configuration/subagents) explains custom roles and runtime overrides. The [configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference) documents role config paths and thread limits. These TOML files are for Codex; the skills above can also be used in Claude Code.
 
