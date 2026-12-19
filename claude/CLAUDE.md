@@ -41,6 +41,24 @@ and `reasoner` or `reviewer` only on request.
   tests and do not spawn it.
 - `general-purpose` (built in): use only when no specialized role fits better.
 
+### Worker model and effort
+
+Choose each `worker`'s model and effort per task, passing `model` and `effort`
+on the Agent call so the fastest, cheapest tier that can do the task runs it:
+
+- `model: sonnet`, `effort: medium`: the change is fully specified (which files,
+  what to change), touches one or two files, and needs no judgment, such as a
+  rename, a typo, a version bump, a given diff, or a docstring or config value.
+- `model: sonnet`, `effort: high`: the change is small and clearly specified but
+  must fit the surrounding code, such as a focused test, a fix whose cause is
+  already known, or a small change across a few files.
+- Otherwise pass neither and keep the role's defaults (Opus, medium): changes
+  across modules, an unclear cause, open design choices, or security- or
+  concurrency-sensitive code.
+
+When unsure, pick the higher tier. If a Sonnet worker fails validation or
+reports a blocker, rerun the task one tier up instead of retrying the same tier.
+
 ### Workflow and parallelism
 
 For non-trivial repository work:

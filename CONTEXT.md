@@ -5,6 +5,11 @@ Maintained with the record-decision skill; edit by hand when needed.
 
 ## Decisions
 
+- **2026-12-19: The Claude Code main agent picks each worker's model and effort per task: Sonnet medium for fully specified changes to one or two files that need no judgment, Sonnet high for small, clearly specified changes that must fit surrounding code, otherwise the role default Opus medium.**
+  Why: small, straightforward tasks should run cheap and fast instead of mostly on Opus. The main agent picks the higher tier when unsure and reruns a failed Sonnet task one tier up, because a redo costs more than the saving.
+  Rejected: a separate Jev-style decider subagent role, because the main agent already has the task in context and a subagent call costs more than it saves on small tasks.
+  Who: aldhipradana.
+
 - **2026-12-19: Codex subagent models are tiered by role: explorer `gpt-6-luna` at medium effort, worker `gpt-6.1-terra` high, reviewer and reasoner `gpt-6.2-sol` high; test-runner stays `gpt-6-luna` low.**
   Why: the explorer is called often, so it stays on the cheapest model, at medium rather than low effort for accuracy; stronger models go to implementation and the on-request review and reasoning, and the reviewer gets high effort because catching subtle bugs is its job. `gpt-6.2-terra` was not offered, so the worker uses `gpt-6.1-terra`, at high rather than medium effort.
   Rejected: `gpt-6-luna` at xhigh or max effort for every role; Astra models.
