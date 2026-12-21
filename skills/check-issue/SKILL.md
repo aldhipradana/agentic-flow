@@ -1,6 +1,7 @@
 ---
 name: check-issue
 description: Use when the user pastes a Gitea or GitHub issue link, or an owner/repo#N reference, and wants it checked, analyzed, triaged or worked on, including title-only issues, issues whose details are only in screenshots, and several links at once.
+argument-hint: "<issue-url>... [question or instructions]"
 ---
 
 # Check issue
@@ -54,7 +55,7 @@ python3 <skill-directory>/fetch_issue.py <ref> <scratch>/issue-<n>
 
 - **Checkout:** the git repo under the working directory (search a few levels down) whose `origin` is OWNER/REPO. Don't clone; if none is found, say so and ask for the path.
 - **Instructions:** read applicable `AGENTS.md` and `CLAUDE.md` files before analyzing. Follow `CLAUDE.md` when its scope has no `AGENTS.md`; when both exist, keep applicable guidance from both, with `AGENTS.md` taking precedence over conflicts.
-- **Baseline:** note the branch, uncommitted changes and ahead/behind against existing local refs. Resolve the actual default branch from `origin/HEAD` or read-only forge metadata instead of assuming `main`. Analyze its available remote-tracking ref; if that ref is absent, analyze the available checkout and state the limitation. Compare its SHA with read-only forge metadata when available. State exactly which revision you read and whether freshness is verified. Analysis does not fetch, checkout, pull or stash.
+- **Baseline:** run `git fetch origin`, which updates only remote-tracking refs; if it fails (offline, no access), continue with the existing refs and say freshness is unverified. Then note the branch, uncommitted changes and ahead/behind. Resolve the actual default branch from `origin/HEAD` or read-only forge metadata instead of assuming `main`. Analyze its available remote-tracking ref; if that ref is absent, analyze the available checkout and state the limitation. Compare its SHA with read-only forge metadata when available. State exactly which revision you read and whether freshness is verified. Analysis does not checkout, pull or stash.
 - **Reach:** check the sibling checkouts the issue touches (a front-end bug filed on the backend repo, an API both UIs call).
 - **Bug:** root cause with `file:line` evidence before any fix; if reading the code path doesn't reveal it, use an available debugging skill or continue targeted investigation and report uncertainty. **Feature:** find existing code with the same intent and propose extending it. **Closed or possibly fixed:** verify against the actual default branch and linked PRs; qualify the conclusion when that revision is unavailable or stale.
 
@@ -82,6 +83,7 @@ One block per issue, in this shape:
 - Omit **Open decisions** when there are none. When one belongs to someone else, offer a short chat message (not an email) addressed to that decision owner, by name if the issue gives one.
 - Define a domain term in plain words the first time the argument depends on it.
 - Several issues: one block each, then one line on how they relate (shared root cause, one change, or independent).
+- When the analysis calls for a new issue (the other repo's half, a gap it uncovered), offer it under **Next** as a [create-issue](../create-issue/SKILL.md) draft.
 
 ## Common mistakes
 
