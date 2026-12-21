@@ -9,7 +9,7 @@ Generate a concise standup from evidence of the user's own work. These instructi
 
 ## Date and lookback
 
-- Use the user's requested timezone, otherwise the timezone supplied by the session or project, otherwise the local system timezone. Obtain the current date and time in that timezone and use the date in the heading, with a numeric day, full English month name, and four-digit year.
+- Use the user's requested timezone, otherwise one set in the user's or project's instructions (such as a **Local defaults** section at the end of this file, `CLAUDE.md` or `AGENTS.md`), otherwise the timezone supplied by the session, otherwise the local system timezone. Obtain the current date and time in that timezone and use the date in the heading, with a numeric day, full English month name, and four-digit year.
 - Default to the interval from 00:00 on the previous workday up to the current time in the selected timezone. Workdays are Monday through Friday: Monday starts on Friday; Tuesday through Friday start on the preceding day; Saturday and Sunday start on Friday. Do not assume a holiday calendar.
 - Honor a user-specified date range or lookback instead. Interpret calendar dates in the selected timezone; an inclusive end date ends at the following day's 00:00, exclusive. Preserve the current heading date unless the user explicitly requests a different standup date; for a historical standup date, compute the default lookback relative to that date and end at its 00:00.
 - Use explicit timezone offsets for Git/API boundaries, calculating each boundary's offset separately when daylight saving time applies, and compare event timestamps against the exact interval. Date-only API searches are candidate filters; refine their results locally. When timestamps or range wording are ambiguous enough to change inclusion materially, clarify without discarding already verified work.
@@ -18,7 +18,7 @@ Generate a concise standup from evidence of the user's own work. These instructi
 
 - Inspect the workspace roots available in the current session. Resolve an enclosing repository with `git rev-parse --show-toplevel` and discover nested repositories, initialized submodules, and worktrees. Recognize both `.git` directories and `.git` pointer files. Do not impose an arbitrary depth limit or stop searching after finding an outer repository. Prune Git internals and dependency/cache directories; stay within the workspace and deduplicate equivalent checkouts and commits.
 - Include relevant repositories even if they have no remote. Read remote URLs to identify each host and repository; do not assume every non-GitHub host is Gitea. Check an available matching `tea` login or host metadata for Gitea, and handle GitHub Enterprise with its actual hostname.
-- Verify identity before filtering. Compare repository-local effective `git config user.name` and `git config user.email`, commit author metadata, and the authenticated account on each remote host. Use the user's confirmed identities; do not assume a skill author's account or another machine's Git configuration identifies this user.
+- Verify identity before filtering. Compare repository-local effective `git config user.name` and `git config user.email`, commit author metadata, and the authenticated account on each remote host. Identities listed in the user's or project's instructions are hints to confirm. Use the user's confirmed identities; do not assume a skill author's account or another machine's Git configuration identifies this user.
 - Use exact verified author emails/names and account IDs or usernames. Author identity determines attribution, not committer identity; pushing or merging someone else's code is not authorship. A differing authenticated account may belong to someone else: do not silently replace the user's identity with it. Ask for clarification for unresolved identities and continue gathering only work whose attribution is established.
 
 ## Read evidence
@@ -36,29 +36,31 @@ Follow pagination and CLI result limits until relevant interval activity is cove
 
 Include only attributable, substantive outcomes. Exclude merge commits, Git stash/index commits, PR merge/close actions, issue-closing bookkeeping, other people's work, and minor housekeeping that would sound odd in a standup. A bookkeeping line such as `closes #123` does not invalidate an accompanying substantive fix; describe the fix. Dependency or maintenance work belongs only when it has a meaningful outcome, rather than routine formatting, lockfile, or version churn.
 
-Group related commits into one outcome and combine a commit, issue, and PR describing the same work into one bullet. Write plain, concise English instead of copying commit titles. Match the claim to the evidence: implemented does not imply deployed, validated, or released.
+Group related commits into one outcome and combine a commit, issue, and PR describing the same work into one bullet. Write plain, concise English instead of copying commit titles or listing implementation details: one short line per bullet that a teammate grasps at a glance. Match the claim to the evidence: implemented does not imply deployed, validated, or released.
 
-For each completed-work bullet, append the short hash or hashes of its supporting non-merge commits when available. Obtain abbreviations from the repository (for example, `git rev-parse --short HASH`) or verified API commit SHAs; use enough characters to distinguish the commits. Include the supporting hashes for grouped work once each, without adding unrelated or excluded commits. Substantive issue work can still be included without a commit. Planned work under Today does not need a commit hash.
+Keep the full hash of each supporting non-merge commit for your own verification, but do not print hashes in the standup; the linked issues and PRs carry the detail. Substantive issue work can still be included without a commit.
 
-For both Yesterday and Today bullets, append related issue and PR numbers with their full browser URLs when available, including both when both exist. Verify each connection through explicit commit/PR references, linked issues, matching PR commits, or equivalent source evidence; similarity in titles alone is insufficient. Use canonical browser URLs returned by the forge or verified source links, preserving the actual host, including GitHub Enterprise or Gitea; API endpoints are not browser URLs. Format references as `issue #123: <issue URL>` and `PR #456: <PR URL>` in plain text, separated by semicolons alongside any commit hashes. Include each reference once per bullet and keep a verified number if its URL is unavailable. Verify whether each record is an issue or PR. If numbers could be ambiguous across repositories, identify the repository, such as `owner/repo issue #123`. Never invent a commit, issue, PR, URL, or association. Omit unavailable reference components and empty parentheses.
+For both Yesterday and Today bullets, link the related issues and PRs. Verify each connection through explicit commit/PR references, linked issues, matching PR commits, or equivalent source evidence; similarity in titles alone is insufficient. Use canonical browser URLs returned by the forge or verified source links, preserving the actual host, including GitHub Enterprise or Gitea; API endpoints are not browser URLs. Verify whether each record is an issue or PR. Include each reference once per bullet; when a verified number has no URL, keep it as plain text. Never invent a commit, issue, PR, URL, or association, and omit empty parentheses.
 
-Yesterday holds completed outcomes in the selected lookback period, including Friday through Sunday on Monday; keep the heading Yesterday. Today holds planned or ongoing work. Prefer plans explicitly provided by the user. Otherwise infer only from clear current work or recently active issues with substantive user involvement and a concrete unfinished next step. An open issue, assignment, unmerged branch, or waiting PR alone is not a plan; do not dump the backlog or invent tasks.
+Write each reference as a Markdown link with a short label and the URL hidden behind it, such as `[BE #169](url)` for an issue and `[BE PR #175](url)` for a PR. Start the label with a short repository name: one the user's or project's instructions or memory define (for example BE, Admin, Tablet), otherwise the repository's own name. Standups are pasted into chat apps such as Google Chat, Slack and Microsoft Teams, where bare URLs are long noise and a code block keeps links from being clickable. If an item also has an ID in a feedback or issue tracker the user cited, add it as plain text (for example `tracker F-051`).
+
+Yesterday holds completed outcomes in the selected lookback period, including Friday through Sunday on Monday; keep the heading Yesterday. Mark an outcome with ✅ only when it is completed (for code, merged); work still in review stays unmarked and may say "PR open for review". Today holds planned or ongoing work. Prefer plans explicitly provided by the user. Otherwise infer only from clear current work or recently active issues with substantive user involvement and a concrete unfinished next step. An open issue, assignment, unmerged branch, or waiting PR alone is not a plan; do not dump the backlog or invent tasks.
 
 ## Output
 
-Always return the full standup in one copyable fenced text block with exactly this structure, replacing the placeholders with short bullets:
+Return the standup as rendered Markdown, not in a code block, with exactly this structure:
 
-```text
-DAILY STANDUP <day> <month> <year>
+**DAILY STANDUP <day> <month> <year>**
 
-Yesterday:
-- <completed work> (<available issue/PR references and short commit hash(es)>)
+**Yesterday:**
+- ✅ <completed work> ([<Repo> #<n>](<issue URL>), [<Repo> PR #<n>](<PR URL>))
 
-Today:
-- <current plan> (<available issue/PR references>)
-```
+**Today:**
+- <current plan> ([<Repo> #<n>](<issue URL>))
 
-If no reliable plan exists, put `- Plan not yet provided.` under Today and ask the user for today's plan immediately after the block, while still providing Yesterday. After they answer, return the entire updated block. If no completed work can be verified, say `- No completed work verified for this period.` under Yesterday; do not claim the user did nothing. Keep any material coverage limits, range clarification, or identity question brief and outside the block. Add no extra sections inside it.
+Send the standup alone: no introduction before it and no notes after it about formatting, pasting, or link behaviour. The user copies the whole message. If the user asks for plain text, return the same content in one fenced `text` block with each reference as `<Repo> #<n>: <URL>`.
+
+If no reliable plan exists, put `- Plan not yet provided.` under Today, and after the standup ask in one line for today's plan. After they answer, return the entire updated standup. If no completed work can be verified, say `- No completed work verified for this period.` under Yesterday; do not claim the user did nothing. Only a material coverage gap, range clarification, or identity question may follow the standup, in one brief line. Add no extra sections inside it.
 
 ## Read-only boundary
 
